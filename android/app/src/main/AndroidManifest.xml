@@ -5,18 +5,19 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
     <!--
-        Signature-level: the system grants this only to apps signed with the same key as this one
-        (the Droidcommand fleet key). Droidcommand-AI must declare <uses-permission> for it.
-        No INTERNET permission is requested; nothing leaves the device.
+        No bind-time permission: Droidcommand-AI signs releases with its own key, so a
+        signature-level permission could never be granted to it. Every call on the exported
+        service is checked against the hub's pinned package and signing certificate
+        (HubCertCallerVerifier / HubPins). No INTERNET permission is requested; nothing leaves the
+        device.
     -->
-    <permission
-        android:name="ai.edlcommander.companion.permission.BIND_COMPANION"
-        android:description="@string/permission_bind_companion_description"
-        android:label="@string/permission_bind_companion_label"
-        android:protectionLevel="signature" />
 
-    <!-- Package visibility for the read-only fleet theme provider (VictorLaunch). -->
+    <!--
+        Package visibility: Droidcommand-AI (to read the calling hub's signing certificate) and the
+        read-only fleet theme provider (VictorLaunch).
+    -->
     <queries>
+        <package android:name="ai.droidcommand.app" />
         <package android:name="com.victorious.launch" />
         <provider android:authorities="com.victorious.launch.theme" />
     </queries>
@@ -38,8 +39,7 @@
 
         <service
             android:name=".EdlCompanionService"
-            android:exported="true"
-            android:permission="ai.edlcommander.companion.permission.BIND_COMPANION">
+            android:exported="true">
             <intent-filter>
                 <action android:name="ai.edlcommander.companion.BIND" />
             </intent-filter>

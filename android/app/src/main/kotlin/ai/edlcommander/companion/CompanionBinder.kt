@@ -52,7 +52,7 @@ class CompanionBinder(
     private fun enforceCaller(): Int {
         val uid = Binder.getCallingUid()
         if (!verifier.isAllowed(uid)) {
-            throw SecurityException("EDL-Commander companion: caller uid $uid is not signed with the fleet key")
+            throw SecurityException("EDL-Commander companion: caller uid $uid is not a pinned Droidcommand-AI build")
         }
         return uid
     }

@@ -52,7 +52,7 @@ With `bridgeProtocolMajor == 0` the legacy `command`/`argsJson` path is used. Wi
 
 ### Identity
 
-Identity is the Binder calling uid plus the signature-level `BIND_COMPANION` permission (re-checked on every call by `SignatureCallerVerifier`). `sourceNodeRef` is derived by the companion from the calling uid as `android:uid/<uid>/<sorted package names joined by +>`; it is **never** read from the envelope. A uid with no packages is `not_paired`.
+Identity is the Binder calling uid, checked on every call by `HubCertCallerVerifier` against the pinned Droidcommand-AI package and signing certificate (`HubPins`). `sourceNodeRef` is derived by the companion from the calling uid as `android:uid/<uid>/<sorted package names joined by +>`; it is **never** read from the envelope. A uid with no packages is `not_paired`.
 
 ## Checks, in order
 

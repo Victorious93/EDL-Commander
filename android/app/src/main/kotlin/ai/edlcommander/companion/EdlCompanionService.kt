@@ -5,12 +5,12 @@ import android.content.Intent
 import android.os.IBinder
 
 /**
- * Bound service that Droidcommand-AI binds to via action [ACTION_BIND]. Access is guarded by the
- * signature-level permission in the manifest and by [SignatureCallerVerifier] on every call.
+ * Bound service that Droidcommand-AI binds to via action [ACTION_BIND]. Every call is checked by
+ * [HubCertCallerVerifier] against the hub's pinned package and signing certificate ([HubPins]).
  */
 class EdlCompanionService : Service() {
     private val binder by lazy {
-        val verifier = SignatureCallerVerifier(this)
+        val verifier = HubCertCallerVerifier(this)
         CompanionBinder(verifier, CompanionRuntime.get(this).remote, verifier)
     }
 

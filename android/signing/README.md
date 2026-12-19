@@ -22,7 +22,7 @@ keytool -list -v -keystore android/signing/edl-commander-debug.keystore -storepa
 ```
 
 **This key is public. Never use it to sign a release build** or anything distributed to users:
-anyone with this repo can sign an APK with it. It is not the fleet key, so debug builds are not
-bind-compatible with a fleet-signed Droidcommand-AI. Release builds are signed only with the private
-fleet key supplied through the `EDL_FLEET_KEYSTORE*` environment variables (see `docs/ANDROID.md`,
-"Same-signing and permissions"), which is never committed.
+anyone with this repo can sign an APK with it. Release builds are signed only with this
+app's private release key, supplied through the `EDL_FLEET_KEYSTORE*` environment variables (see
+`docs/ANDROID.md`, "Hub identity and permissions"), which is never committed. The companion no longer
+needs Droidcommand-AI's key: it pins the hub's signing certificate instead.

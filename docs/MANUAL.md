@@ -35,16 +35,17 @@ The debug APK includes the native library for `arm64-v8a`, `armeabi-v7a` and `x8
 
 ### Signing requirement (read this before binding)
 
-The bind service is protected by the permission `ai.edlcommander.companion.permission.BIND_COMPANION`, which has `protectionLevel="signature"`. Android grants it only to apps signed with **the same key** as the companion. The service also re-checks the caller's signature on every call.
+The companion accepts calls only from **Droidcommand-AI** (`ai.droidcommand.app`) whose signing certificate it has pinned. The two apps do **not** need the same signing key. Every call is checked: the caller's package and the SHA-256 of its current signing certificate must match the pins in `HubPins`.
 
-- **Debug builds** are signed with the committed, non-secret, per-app debug key (`android/signing/edl-commander-debug.keystore`). A debug build therefore **cannot bind to (or be bound by) a fleet-signed controller**. Their keys differ.
-- **Release signing with the shared fleet key is still to come.** The build already reads `EDL_FLEET_KEYSTORE`, `EDL_FLEET_KEYSTORE_PASSWORD`, `EDL_FLEET_KEY_ALIAS` and `EDL_FLEET_KEY_PASSWORD` from the environment for release builds. The fleet key is never stored in the repository.
+- **Debug builds** of this app accept Droidcommand-AI's public debug certificate (`88:00:51:A6:…:C8:4D`), so a debug companion works with a debug hub. That key is public, so this is for testing only.
+- **Release builds** accept only Droidcommand-AI's release certificate. That certificate is not known yet, so a release build of this app accepts **no** hub until it is added.
+- This app's own release key is read from `EDL_FLEET_KEYSTORE`, `EDL_FLEET_KEYSTORE_PASSWORD`, `EDL_FLEET_KEY_ALIAS` and `EDL_FLEET_KEY_PASSWORD` and is never stored in the repository.
 
 ### Binding from the controller
 
 The controller must:
 
-1. Declare `<uses-permission android:name="ai.edlcommander.companion.permission.BIND_COMPANION" />`.
+1. Declare `<queries><package android:name="ai.edlcommander.companion" /></queries>` (Android 11+). No bind permission is needed.
 2. Copy the AIDL files from `android/app/src/main/aidl/ai/edlcommander/companion/aidl/` without changes. The package name is part of the contract.
 3. Bind with action `ai.edlcommander.companion.BIND`, package `ai.edlcommander.companion`, component `ai.edlcommander.companion.EdlCompanionService`.
 4. Call `getProtocolVersion()` (currently `1`), then `execute(CommandEnvelope)`.
@@ -153,14 +154,14 @@ This path has been tested only with fake `adb` and `scrcpy` binaries in unit tes
 From `AndroidManifest.xml`:
 
 - `uses-feature android.hardware.usb.host` (`required="false"`): the app uses USB host mode to list and open devices. It still installs and runs without USB host hardware. It just lists nothing.
-- `ai.edlcommander.companion.permission.BIND_COMPANION` (declared, signature level): restricts who can bind the AIDL service to apps signed with the same key.
+- No bind permission: the AIDL service checks every call against the pinned Droidcommand-AI package and signing certificate instead (section 2).
 - Per-device USB access is granted at runtime by Android's USB permission dialog, only when you tap the request button or the controller sends `usb.request_permission` with `dryRun=false`.
 - **No INTERNET permission.** Nothing is sent off the device. `allowBackup="false"`.
 
 ## 5. Fleet integration and safety gates
 
-- **Controller bind**: see section 2. Two checks apply: the signature permission at bind time, and `SignatureCallerVerifier` on every call. The hub package allowlist contains exactly `ai.droidcommand.app` (release and debug builds share this applicationId) and fails closed: any other package is denied, even one signed with the fleet key. Pinning the hub's signing certificate is a TODO until the release certificate is known.
-- **Remote control**: there is **no separate "remote control" on/off switch** in this build. A correctly signed controller can bind at any time. The protection comes from these defaults and gates:
+- **Controller bind**: see section 2. `HubCertCallerVerifier` checks every call: the caller must be exactly the package `ai.droidcommand.app` and its current signing certificate must be pinned in `HubPins`. Anything else is denied (fail closed). Release builds pin no certificate until Droidcommand-AI's release key exists.
+- **Remote control**: there is **no separate "remote control" on/off switch** in this build. A pinned controller can call at any time. The protection comes from these defaults and gates:
   - `dryRun` defaults to `true`, so an envelope returns only a plan unless the caller sets `dryRun=false`.
   - Write-class commands are refused unconditionally.
   - Live identify needs a USB permission that **the user** granted in Android's dialog on the phone.
@@ -169,7 +170,7 @@ From `AndroidManifest.xml`:
 
 ## 6. Troubleshooting and FAQ
 
-- **Bind fails or `SecurityException ... not signed with the fleet key`**: the controller and companion keys differ. A debug build cannot bind to a fleet-signed controller.
+- **`SecurityException ... not a pinned Droidcommand-AI build`**: the caller is not `ai.droidcommand.app`, or its signing certificate is not pinned. A release companion accepts no hub until Droidcommand-AI's release certificate is added; a debug companion accepts only the Droidcommand-AI debug certificate.
 - **`native_core_unavailable`**: the JNI library did not load (for example, a build without native libraries). Identify and audit logging are disabled.
 - **`simulator_not_built`**: you are on a release build. The simulator is debug-only.
 - **`no_edl_device` / `ambiguous_device`**: no 9008 device is attached, or several are. In the second case, pass `device_name` (from `usb.list`).
