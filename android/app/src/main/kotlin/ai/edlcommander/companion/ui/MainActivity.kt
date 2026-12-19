@@ -124,7 +124,7 @@ fun CompanionScreen(
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Droidcommand-AI binding", style = MaterialTheme.typography.titleMedium)
                 Text("Bind action: ${EdlCompanionService.ACTION_BIND}")
-                Text("Requires the same signing key as the hub (signature permission).")
+                Text("Only Droidcommand-AI with a pinned signing certificate can connect.")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Allow remote control", Modifier.weight(1f))
                     Switch(
