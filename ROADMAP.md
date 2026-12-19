@@ -9,7 +9,7 @@ Status key: ✅ done and tested (simulated) · ⏳ not started
 
 ## Phase 2 — Ubuntu detection + Sahara (libusb backend, command-mode device identification, GUI toolkit decision)
 - Note: the core's read-only command-mode identify (`run_identify`) now exists and is shared with Android; it is simulator-tested only. The libusb backend, Ubuntu app and toolkit decision are not started.
-## Phase 3 — Android companion: bound APK for Droidcommand-AI (AIDL, same signing) + USB Host bridge + JNI — **in progress**
+## Phase 3 — Android companion: bound APK for Droidcommand-AI (AIDL, hub pinned by signing certificate) + USB Host bridge + JNI — **in progress**
 - ✅ (scaffold) `android/` Gradle/Compose app builds a debug APK; AIDL `IEdlCompanion` command-envelope service; USB 9008 list/detect
 - ✅ (written, unverified on devices) User-initiated USB permission flow (`usb.request_permission`, system dialog only), open/claim of the 9008 bulk interface, fail-closed audit log
 - ✅ (simulated/host only) `edl-jni` crate + cargo-ndk build packaged into the APK (arm64-v8a, armeabi-v7a, x86_64); callback `Transport` into `edl-core`; read-only Sahara command-mode identify (serial, HW ID, OEM PK hash) wired to `sahara.identify` with `dryRun=false`; tests against `edl-sim` and a Kotlin Sahara test double on a host JVM

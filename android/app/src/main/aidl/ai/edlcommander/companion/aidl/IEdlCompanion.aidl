@@ -5,9 +5,8 @@
 // be changed on either side. Only additive changes are allowed within a protocol version;
 // anything else bumps PROTOCOL_VERSION.
 //
-// Callers must be signed with the same key as the companion (signature-level permission
-// `ai.edlcommander.companion.permission.BIND_COMPANION`). Every call is additionally
-// re-checked in the service. See docs/ANDROID.md.
+// Every call is checked in the service against the pinned Droidcommand-AI package and signing
+// certificate (no bind permission). See docs/ANDROID.md, "Hub identity and permissions".
 package ai.edlcommander.companion.aidl;
 
 import ai.edlcommander.companion.aidl.CommandEnvelope;

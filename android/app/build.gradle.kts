@@ -76,9 +76,9 @@ android {
         }
     }
 
-    // Fleet signing: the companion and Droidcommand-AI must be signed with the same key for the
-    // signature-level bind permission to be granted. The fleet key is never in the repo; supply it
-    // via environment variables (see docs/ANDROID.md, "Same-signing").
+    // Release signing: this app's release key, supplied via environment variables and never in the
+    // repo. It no longer has to match Droidcommand-AI's key: the companion pins the hub's signing
+    // certificate instead (HubPins; docs/ANDROID.md, "Hub identity and permissions").
     val fleetKeystore = System.getenv("EDL_FLEET_KEYSTORE")
     if (!fleetKeystore.isNullOrBlank()) {
         signingConfigs {

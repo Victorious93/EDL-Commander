@@ -10,7 +10,7 @@ EDL-Commander on Android is a companion app that **Droidcommand-AI** (the hub) c
 
 ```
 Droidcommand-AI (hub)  ── bindService + AIDL ──►  EDL-Commander companion APK
-   same signing key                                 EdlCompanionService (IEdlCompanion)
+   pinned signing cert                              EdlCompanionService (IEdlCompanion)
                                                     CommandRouter ──► usb.list
                                                                   ──► usb.request_permission  (user dialog)
                                                                   ──► sahara.identify         (read-only)
@@ -35,7 +35,7 @@ The companion keeps its own UI (`MainActivity`) so it is usable standalone. The 
 | `.../audit/` | `AuditTrail` (fail-closed audit recording), `AuditStore` (file / in-memory) |
 | `.../ui/` | Compose screen |
 
-Identifiers (renamed from the `io.github.victorious93.edlcommander` placeholders): `applicationId`, Gradle `namespace` and Kotlin root package are `ai.edlcommander.companion`; the service is `ai.edlcommander.companion.EdlCompanionService` (bind action `ai.edlcommander.companion.BIND`, permission `ai.edlcommander.companion.permission.BIND_COMPANION`); the AIDL package is `ai.edlcommander.companion.aidl` (interface `IEdlCompanion`, parcelables `CommandEnvelope`/`ResultEnvelope`). The AIDL package is part of the wire contract: the hub must copy the files from the new path and use the new package. The JNI symbol names derive from the `nativecore.NativeLib` class name and package (`Java_ai_edlcommander_companion_nativecore_NativeLib_*`); renaming either requires renaming the `Java_...` functions in `jni_glue.rs`.
+Identifiers (renamed from the `io.github.victorious93.edlcommander` placeholders): `applicationId`, Gradle `namespace` and Kotlin root package are `ai.edlcommander.companion`; the service is `ai.edlcommander.companion.EdlCompanionService` (bind action `ai.edlcommander.companion.BIND`; the `BIND_COMPANION` permission was removed on 2026-12-19, see below); the AIDL package is `ai.edlcommander.companion.aidl` (interface `IEdlCompanion`, parcelables `CommandEnvelope`/`ResultEnvelope`). The AIDL package is part of the wire contract: the hub must copy the files from the new path and use the new package. The JNI symbol names derive from the `nativecore.NativeLib` class name and package (`Java_ai_edlcommander_companion_nativecore_NativeLib_*`); renaming either requires renaming the `Java_...` functions in `jni_glue.rs`.
 
 ## AIDL contract (protocol version 1)
 
@@ -73,7 +73,7 @@ In order, stopping at the first failure:
 
 The payload contains `report` (`saharaVersion`, `serial`, `msmHwId`, `msmId`, `oemId`, `modelId`, `oemPkHash`, `oemPkHashBytes`, `returnedToImageMode`), `device`, `diag`, and `auditPersisted`. Failure codes include `device_timeout`, `device_disconnected`, `transport_error`, `malformed_packet`, `incompatible_version`, `unsupported_mode`, `protocol_error`, `packet_budget_exceeded`.
 
-The serial number and PK hash are device identifiers. They are returned to the (same-signed) caller and shown in the on-device UI but are never written to the audit log. The `msmId`/`oemId`/`modelId` split of the 64-bit hardware ID follows public descriptions and is unverified; none of this establishes compatibility or capability.
+The serial number and PK hash are device identifiers. They are returned to the (pinned) caller and shown in the on-device UI but are never written to the audit log. The `msmId`/`oemId`/`modelId` split of the 64-bit hardware ID follows public descriptions and is unverified; none of this establishes compatibility or capability.
 
 ## Bridge envelope v1.1 and the remote-control switch
 
@@ -86,19 +86,24 @@ The frozen fleet remote-control envelope (`BRIDGE_PROTOCOL_MAJOR=1`, `MINOR=1`) 
 - `node.status.get` (fleet STATUS-TRAY) returns a `NodeStatusSnapshot` with a single `node_health` domain, built from app state only (no USB or Sahara). It is refused with `external_control_disabled` while remote control is off.
 - `config.export` / `config.import` (fleet UNIFIED_BACKUP) are local only (`remoteAllowed: false`, remote calls get `capability_off` per the spec). The in-app "Settings backup" card supports import only: export is disabled until Android Keystore wrapping exists, so no unencrypted backup is written, saved or shared. Import previews by default, applies only after an on-device confirmation, never imports the remote-control switch, and turns remote control OFF after applying.
 
-## Same-signing and permissions
+## Hub identity and permissions
 
-1. The manifest declares `ai.edlcommander.companion.permission.BIND_COMPANION` with `protectionLevel="signature"` and requires it on `EdlCompanionService` (`exported=true`, action `ai.edlcommander.companion.BIND`). The system grants the permission only to apps signed with the same key.
-2. Droidcommand-AI must declare `<uses-permission android:name="ai.edlcommander.companion.permission.BIND_COMPANION"/>`, `<queries><package android:name="ai.edlcommander.companion"/></queries>` (Android 11+ package visibility), and bind with `Intent(action).setPackage(...)`.
-3. Defence in depth: `CompanionBinder` re-checks every transaction with `SignatureCallerVerifier` (`PackageManager.checkSignatures(callingUid, myUid)`), throwing `SecurityException` on mismatch. **TODO(droidcommand)**: the hub package name is unknown to this repo, so `HUB_PACKAGE_ALLOWLIST` is empty and any fleet-signed app is accepted; pin the hub package once known.
-4. **Debug builds** are always signed with the committed per-app debug key `android/signing/edl-commander-debug.keystore` (alias `androiddebugkey`, passwords `android`, SHA-256 `E5:60:B6:92:BD:E6:51:9E:B7:CB:B5:2C:E4:DC:91:5A:19:E4:41:A0:1A:5D:03:68:82:71:AC:99:78:8A:58:C8`), so the debug fingerprint is the same on every laptop and CI run. It is public and non-secret, used for EDL-Commander debug builds only, and must **never** be used for release. A debug APK is therefore **not** bind-compatible with a fleet-signed Droidcommand. See `android/signing/README.md`.
-5. **Release builds**: the fleet signing key is never in the repo. Set `EDL_FLEET_KEYSTORE`, `EDL_FLEET_KEYSTORE_PASSWORD`, `EDL_FLEET_KEY_ALIAS`, `EDL_FLEET_KEY_PASSWORD` to sign release builds with the fleet key. That is intended: builds not signed by the fleet key cannot be driven by the hub.
-6. No `INTERNET` permission is requested; `allowBackup` is off.
+Changed 2026-12-19. Droidcommand-AI signs its releases with its own release key, not a key shared with this app, so the old signature-level `BIND_COMPANION` permission could never be granted to a release hub. The companion now pins the hub's identity instead.
+
+1. `EdlCompanionService` is exported (action `ai.edlcommander.companion.BIND`) with **no** bind-time permission; `ai.edlcommander.companion.permission.BIND_COMPANION` is no longer declared. Binding alone gives a caller nothing: every transaction on `IEdlCompanion` is checked first.
+2. `CompanionBinder` checks every call with `HubCertCallerVerifier` and throws `SecurityException` on failure. The calling uid must belong to exactly one package (shared uids are refused), that package must be `ai.droidcommand.app`, and the SHA-256 of its **current** signing certificate must be in `HubPins` (a package with several signers is refused; older certificates from a rotation history are ignored). Our own uid is accepted.
+3. `HubPins`: release builds accept only `DROIDCOMMAND_RELEASE_CERT_SHA256`, which is **empty** until the owner creates Droidcommand-AI's release key, so a release build accepts no hub yet (fail closed). Debug builds also accept Droidcommand-AI's public debug certificate `88:00:51:A6:…:C8:4D`; that key is public, so this is for testing only.
+4. Droidcommand-AI needs `<queries><package android:name="ai.edlcommander.companion"/></queries>` and binds with `Intent(action).setPackage(...)`. Its `<uses-permission ...BIND_COMPANION>` line is now unused and harmless. This app declares `<queries><package android:name="ai.droidcommand.app"/></queries>` so it can read the hub's signing certificate on Android 11+.
+5. **Debug builds** are always signed with the committed per-app debug key `android/signing/edl-commander-debug.keystore` (alias `androiddebugkey`, passwords `android`, SHA-256 `E5:60:B6:92:BD:E6:51:9E:B7:CB:B5:2C:E4:DC:91:5A:19:E4:41:A0:1A:5D:03:68:82:71:AC:99:78:8A:58:C8`). It is public and must **never** be used for release. See `android/signing/README.md`.
+6. **Release builds**: this app's own release key is never in the repo. Set `EDL_FLEET_KEYSTORE`, `EDL_FLEET_KEYSTORE_PASSWORD`, `EDL_FLEET_KEY_ALIAS`, `EDL_FLEET_KEY_PASSWORD` (names kept from the earlier shared-key design) to sign release builds. The key no longer has to match Droidcommand-AI's.
+7. No `INTERNET` permission is requested; `allowBackup` is off.
+
+Not run on a device: the pinning logic is unit-tested (`CallerPolicyTest`); no hub has bound to this service on real hardware.
 
 ## USB permission model
 
 - Permission is the standard Android per-device grant: `UsbManager.requestPermission` shows the **system** dialog and only the user can accept it. Nothing in the app grants it, there is no `USB_DEVICE_ATTACHED` intent filter or `device_filter.xml` (which could pre-authorize access), and `request` refuses anything that is not `05c6:9008`.
-- The prompt is only issued by `usb.request_permission` with `dryRun=false` (the UI button, or a bound same-signed caller; the user still decides on the device). Opening a device never prompts: `AndroidEdlSessionOpener` fails with `usb_permission_required` unless `UsbManager.hasPermission` is already true.
+- The prompt is only issued by `usb.request_permission` with `dryRun=false` (the UI button, or a bound pinned hub; the user still decides on the device). Opening a device never prompts: `AndroidEdlSessionOpener` fails with `usb_permission_required` unless `UsbManager.hasPermission` is already true.
 - `UsbManager.hasPermission` is authoritative for `granted`. `UsbPermissionTracker` only remembers `requested` and `denied`, which the system does not expose, and forgets devices that detach. Android grants last until the device is unplugged or the system revokes them; a re-plugged device in EDL needs a new prompt.
 - The `PendingIntent` for the result is mutable (the system adds extras) but explicit (`setPackage`), and the receiver is registered `RECEIVER_NOT_EXPORTED`.
 

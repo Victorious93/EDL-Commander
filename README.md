@@ -46,7 +46,7 @@ Open-source, **safety-first** framework for Qualcomm **Emergency Download (EDL)*
 
 ## Install
 
-A debug pre-release APK (`v0.1.0-debug`, older than the current source) is on the [Releases page](https://github.com/Victorious93/EDL-Commander/releases). It is a scaffold, not a recovery tool. The Android app requests **no INTERNET permission**; it exposes a bound service guarded by its own `BIND_COMPANION` signature permission for droidcommand-AI.
+A debug pre-release APK (`v0.1.0-debug`, older than the current source) is on the [Releases page](https://github.com/Victorious93/EDL-Commander/releases). It is a scaffold, not a recovery tool. The Android app requests **no INTERNET permission**; it exposes a bound service that accepts calls only from droidcommand-AI, pinned by package and signing certificate.
 
 ## Requirements
 
