@@ -28,7 +28,7 @@ EDL Commander: a safety-first Rust framework for Qualcomm Emergency Download (ED
 - Third-party code: check licence compatibility with MIT first; do not copy GPL code.
 - Pushing, PRs and any destructive hardware operation require explicit user approval.
 
-## Don's standing rules (apply to every change)
+## Victorious's standing rules (apply to every change)
 - Work on a branch and open a PR. Never push to `main`.
 - Never merge a PR, and never ask to merge one, until every test/check on the PR passes.
 - Never commit secrets (API keys, tokens, keystore passwords, `.env` files, credentials).
